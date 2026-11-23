@@ -9,3 +9,5 @@ void activarDesactivarAlarma(int numero, bool estado);
 void frenarTodasLasAlarmas();
 void registrarCallbacksAlarmas();
 void cargarValoresInicialesAlarmas();
+
+void controlarMelodiaEnCurso();

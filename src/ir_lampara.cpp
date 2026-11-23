@@ -3,6 +3,7 @@
 #include "ui_cards.h"
 #include "state.h"
 #include "config.h"
+#include "ldr_control.h"
 
 void enviarIR(uint32_t codigo) {
   irsend.sendNEC(codigo, 32);
@@ -10,8 +11,10 @@ void enviarIR(uint32_t codigo) {
 }
 
 void encenderLampara() {
-  enviarIR(0x00F7C03F);      // ON IR
   digitalWrite(RELE_PIN, RELE_ON);
+  delay(250); // dar tiempo a la lampara para energizarse
+  enviarIR(0x00F7C03F);      // ON IR
+  reiniciarBrilloAutomatico();
 
   lamparaEncendida = true;
 
@@ -26,6 +29,7 @@ void encenderLampara() {
 void apagarLampara() {
   enviarIR(0x00F740BF);      // OFF IR
   digitalWrite(RELE_PIN, RELE_OFF);
+  reiniciarBrilloAutomatico();
 
   lamparaEncendida = false;
 

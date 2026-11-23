@@ -12,12 +12,15 @@
 #include "recordatorios.h"
 #include "boton.h"
 #include "display_control.h"
+#include "ldr_control.h"
+#include "wifi_control.h"
+#include "ota_control.h"
 
 // ==========================
 // OBJETOS HARDWARE
 // ==========================
 MD_Parola matriz = MD_Parola(HARDWARE_TYPE, MATRIX_CS_PIN, MAX_DEVICES);
-Adafruit_BMP085_Unified bmp = Adafruit_BMP085_Unified(10085);
+Adafruit_BMP280 bmp;
 IRsend irsend(IR_PIN);
 
 AsyncWebServer server(80);
@@ -108,6 +111,8 @@ dash::ToggleButtonCard btnBorrarRecordatorio(dashboard, "Borrar recordatorio");
 
 void setup() {
   Serial.begin(115200);
+  delay(1500);
+  Serial.println("[AURA] Entrando a setup()");
 
   Wire.begin(BMP_SDA_PIN, BMP_SCL_PIN);
   SPI.begin(MATRIX_CLK_PIN, -1, MATRIX_DIN_PIN, MATRIX_CS_PIN);
@@ -117,9 +122,14 @@ void setup() {
   matriz.displayClear();
 
   irsend.begin();
+  pinMode(LDR_PIN, INPUT);
+  pinMode(ENCODER_DT_PIN, INPUT_PULLUP);
+  pinMode(ENCODER_CLK_PIN, INPUT_PULLUP);
+  pinMode(ENCODER_SW_PIN, INPUT_PULLUP);
+  analogReadResolution(12);
 
   pinMode(BUZZER_PIN, OUTPUT);
-  pinMode(BOTON_PIN, INPUT); // Pull-down externo
+  pinMode(BOTON_PIN, INPUT_PULLDOWN);
   pinMode(RELE_PIN, OUTPUT);
   digitalWrite(RELE_PIN, RELE_OFF);
 
@@ -129,25 +139,28 @@ void setup() {
 
   matriz.displayText("Iniciando...", PA_CENTER, 80, 1000, PA_SCROLL_LEFT, PA_SCROLL_LEFT);
 
-  if (!bmp.begin()) {
-    matriz.displayClear();
-    matriz.print("Error BMP180");
-    while (1);
+  // Direcciones I2C habituales del BMP280: 0x76 y 0x77.
+  bool bmpDisponible = bmp.begin(0x76);
+
+  if (!bmpDisponible) {
+    bmpDisponible = bmp.begin(0x77);
   }
 
-  WiFi.begin(WIFI_SSID, WIFI_PASSWORD);
-
-  while (WiFi.status() != WL_CONNECTED) {
-    delay(500);
-    Serial.print(".");
+  if (bmpDisponible) {
+    Serial.println("[BMP280] Sensor detectado");
+  } else {
+    Serial.println("[BMP280] Sensor NO detectado");
+    Serial.println("[BMP280] Continuando diagnostico");
   }
+  bmp.setSampling(Adafruit_BMP280::MODE_NORMAL,
+                  Adafruit_BMP280::SAMPLING_X2,
+                  Adafruit_BMP280::SAMPLING_X16,
+                  Adafruit_BMP280::FILTER_X16,
+                  Adafruit_BMP280::STANDBY_MS_500);
 
-  Serial.println("");
-  Serial.print("IP ESP-DASH: ");
-  Serial.println(WiFi.localIP());
-
-  configTime(GMT_OFFSET_SEC, DAYLIGHT_OFFSET_SEC, NTP_SERVER);
-
+  Serial.println("[AURA] Antes de WiFi");
+  iniciarWiFi();
+  Serial.println("[AURA] Despues de WiFi");
   registrarCallbacksLampara();
   registrarCallbacksAlarmas();
   registrarCallbacksDisplay();
@@ -167,6 +180,26 @@ void setup() {
 }
 
 void loop() {
+  static IPAddress ultimaIP;
+  static bool serviciosWiFiIniciados = false;
+
+  if (WiFi.status() == WL_CONNECTED) {
+    const IPAddress ip = WiFi.localIP();
+    if (ip != IPAddress() && ip != ultimaIP) {
+      ultimaIP = ip;
+      mostrarIPEnDisplay(ip.toString().c_str());
+      if (!serviciosWiFiIniciados) {
+        iniciarOTA();
+        configTime(GMT_OFFSET_SEC, DAYLIGHT_OFFSET_SEC, NTP_SERVER);
+        serviciosWiFiIniciados = true;
+      }
+    }
+  } else {
+    ultimaIP = IPAddress();
+  }
+
+  atenderOTA();
   controlarBotonFisico();
+  controlarBrilloAutomatico();
   actualizarDisplay();
 }

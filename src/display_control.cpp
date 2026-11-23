@@ -4,6 +4,19 @@
 #include "hardware.h"
 #include "ui_cards.h"
 #include "alarmas.h"
+#include "ota_control.h"
+
+namespace {
+char mensajeIP[sizeof("IP 255.255.255.255")];
+unsigned int pasadasIP = 0;
+}
+
+void mostrarIPEnDisplay(const char* ip) {
+  snprintf(mensajeIP, sizeof(mensajeIP), "IP %s", ip);
+  matriz.displayClear();
+  matriz.displayText(mensajeIP, PA_CENTER, 110, 0, PA_SCROLL_LEFT, PA_SCROLL_LEFT);
+  pasadasIP = 3;
+}
 
 void registrarCallbacksDisplay() {
   btnMostrarFecha.onChange([](bool state) {
@@ -43,23 +56,31 @@ void cargarValoresInicialesDisplay() {
 void actualizarDisplay() {
   struct tm timeinfo;
 
-  float temperatura;
-  bmp.getTemperature(&temperatura);
-
-  float presion;
-  bmp.getPressure(&presion);
-
-  bool horaOk = getLocalTime(&timeinfo);
+  time_t epoch = time(nullptr);
+  bool horaOk = epoch > 1700000000;
+  if (horaOk) localtime_r(&epoch, &timeinfo);
 
   if (horaOk) {
     controlarAlarmas(timeinfo);
   }
 
+  if (pasadasIP > 0) {
+    if (matriz.displayAnimate() && --pasadasIP > 0) {
+      matriz.displayReset();
+    }
+    delay(2);
+    return;
+  }
+
+  float temperatura = bmp.readTemperature();
+  float presion = bmp.readPressure() / 100.0f; // Pa -> hPa
+
   if (recordatorioActivo) {
     matriz.displayClear();
     matriz.setTextAlignment(PA_CENTER);
     matriz.print(fraseRecordatorio);
-    delay(500);
+    atenderOTA();
+    delay(25);
     return;
   }
 
@@ -138,11 +159,14 @@ void actualizarDisplay() {
     );
 
     while (!matriz.displayAnimate()) {
-      delay(10);
+      controlarMelodiaEnCurso();
+      atenderOTA();
+      delay(2);
     }
   } else {
     matriz.setTextAlignment(PA_CENTER);
     matriz.print(mensaje);
-    delay(500);
+    atenderOTA();
+    delay(25);
   }
 }

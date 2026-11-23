@@ -7,18 +7,30 @@
 #include "ir_lampara.h"
 
 void controlarBotonFisico() {
-  bool botonEstado = digitalRead(BOTON_PIN);
+  static constexpr unsigned long tiempoAntirrebote = 35;
+  static bool ultimaLectura = LOW;
+  static unsigned long ultimoCambioLectura = 0;
+
+  const unsigned long ahora = millis();
+  const bool lectura = digitalRead(BOTON_PIN);
+  if (lectura != ultimaLectura) {
+    ultimaLectura = lectura;
+    ultimoCambioLectura = ahora;
+  }
+
+  const bool botonEstado = ahora - ultimoCambioLectura >= tiempoAntirrebote
+                            ? lectura : botonEstadoAnterior;
 
   // Detecta cuando se presiona
   if (botonEstadoAnterior == LOW && botonEstado == HIGH) {
-    tiempoPresionadoBoton = millis();
+    tiempoPresionadoBoton = ahora;
     accionLargaEjecutada = false;
     Serial.println("Boton presionado");
   }
 
   // Pulsacion larga
   if (botonEstado == HIGH && !accionLargaEjecutada) {
-    if (millis() - tiempoPresionadoBoton >= TIEMPO_PULSACION_LARGA) {
+    if (ahora - tiempoPresionadoBoton >= TIEMPO_PULSACION_LARGA) {
       frenarTodasLasAlarmas();
       borrarRecordatorio();
 
@@ -32,7 +44,7 @@ void controlarBotonFisico() {
 
   // Detecta cuando se suelta
   if (botonEstadoAnterior == HIGH && botonEstado == LOW) {
-    unsigned long duracionPulsacion = millis() - tiempoPresionadoBoton;
+    unsigned long duracionPulsacion = ahora - tiempoPresionadoBoton;
 
     Serial.println("Boton soltado");
 

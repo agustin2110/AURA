@@ -32,7 +32,9 @@ void reproducirMelodiaAlarma() {
 }
 
 void controlarAlarmas(struct tm timeinfo) {
-  if (timeinfo.tm_hour == 0 && timeinfo.tm_min == 0) {
+  static int ultimoDia = -1;
+  if (ultimoDia != timeinfo.tm_yday) {
+    ultimoDia = timeinfo.tm_yday;
     for (int i = 0; i < CANT_ALARMAS; i++) {
       alarmas[i].yaDisparoHoy = false;
     }
@@ -56,16 +58,24 @@ void controlarAlarmas(struct tm timeinfo) {
 
     if (alarmas[i].sonando) {
       if (millis() - alarmas[i].inicio <= (unsigned long)alarmas[i].duracion * 1000UL) {
-        reproducirMelodiaAlarma();
+        // La melodia se reproduce una sola vez para todas las alarmas.
       } else {
         alarmas[i].sonando = false;
-        resetearMelodia();
-
         Serial.print("Finalizo la alarma ");
         Serial.println(i + 1);
       }
     }
   }
+  controlarMelodiaEnCurso();
+}
+
+void controlarMelodiaEnCurso() {
+  bool alguna = false;
+  for (int i = 0; i < CANT_ALARMAS; ++i) {
+    if (alarmas[i].sonando) { alguna = true; break; }
+  }
+  if (alguna) reproducirMelodiaAlarma();
+  else if (ultimoCambioNotaAlarma != 0) resetearMelodia();
 }
 
 void imprimirAlarmaSerial(int numero) {
