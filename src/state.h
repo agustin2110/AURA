@@ -25,9 +25,6 @@ extern Alarma alarmas[CANT_ALARMAS];
 // LAMPARA / BOTON
 // ==========================
 extern bool lamparaEncendida;
-extern bool botonEstadoAnterior;
-extern unsigned long tiempoPresionadoBoton;
-extern bool accionLargaEjecutada;
 
 // ==========================
 // DISPLAY

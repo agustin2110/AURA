@@ -7,9 +7,6 @@ Alarma alarmas[CANT_ALARMAS] = {
 };
 
 bool lamparaEncendida = false;
-bool botonEstadoAnterior = LOW;
-unsigned long tiempoPresionadoBoton = 0;
-bool accionLargaEjecutada = false;
 
 const int intervaloDatosExtra = 40;
 bool mostrarFechaActiva = true;

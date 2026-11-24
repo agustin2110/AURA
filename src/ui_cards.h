@@ -2,12 +2,17 @@
 
 #include "hardware.h"
 
+extern dash::GenericCard<> diagnosticoRele;
+extern dash::GenericCard<> diagnosticoIR;
+extern dash::ToggleButtonCard btnProbarIR;
+extern dash::GenericCard<> diagnosticoBMP;
+
 // Lampara RGB
 extern dash::SeparatorCard<dash::string> seccionLamparaRGB;
 extern dash::ToggleButtonCard btnOn;
 extern dash::ToggleButtonCard btnOff;
-extern dash::ToggleButtonCard btnBmas;
-extern dash::ToggleButtonCard btnBmenos;
+extern dash::SliderCard<int> controlBrillo;
+extern dash::ToggleButtonCard btnBrilloAuto;
 extern dash::ToggleButtonCard btnR;
 extern dash::ToggleButtonCard btnG;
 extern dash::ToggleButtonCard btnB;

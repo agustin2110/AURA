@@ -2,6 +2,7 @@
 #include <time.h>
 #include <Wire.h>
 #include <SPI.h>
+#include <esp_system.h>
 
 #include "config.h"
 #include "state.h"
@@ -21,6 +22,7 @@
 // ==========================
 MD_Parola matriz = MD_Parola(HARDWARE_TYPE, MATRIX_CS_PIN, MAX_DEVICES);
 Adafruit_BMP280 bmp;
+static bool bmpDisponible = false;
 IRsend irsend(IR_PIN);
 
 AsyncWebServer server(80);
@@ -34,8 +36,8 @@ ESPDash dashboard(server);
 dash::SeparatorCard<dash::string> seccionLamparaRGB(dashboard, "Lampara RGB", "Control por infrarrojo");
 dash::ToggleButtonCard btnOn(dashboard, "ENCENDIDO");
 dash::ToggleButtonCard btnOff(dashboard, "APAGADO");
-dash::ToggleButtonCard btnBmas(dashboard, "Brillo +");
-dash::ToggleButtonCard btnBmenos(dashboard, "Brillo -");
+dash::SliderCard<int> controlBrillo(dashboard, "Brillo estimado", 0, PASOS_BRILLO, 1);
+dash::ToggleButtonCard btnBrilloAuto(dashboard, "Brillo automatico (LDR)");
 dash::ToggleButtonCard btnR(dashboard, "Rojo");
 dash::ToggleButtonCard btnG(dashboard, "Verde");
 dash::ToggleButtonCard btnB(dashboard, "Azul");
@@ -109,10 +111,28 @@ dash::ToggleButtonCard btnRecCompras(dashboard, "COMPRAS");
 dash::ToggleButtonCard btnRecPersonalizado(dashboard, "Texto propio");
 dash::ToggleButtonCard btnBorrarRecordatorio(dashboard, "Borrar recordatorio");
 
+dash::SeparatorCard<dash::string> seccionDiagnostico(dashboard, "Diagnostico");
+dash::GenericCard<> diagnosticoRele(dashboard, "Ultima orden al rele");
+dash::GenericCard<> diagnosticoIR(dashboard, "Ultimo comando NEC enviado");
+dash::ToggleButtonCard btnProbarIR(dashboard, "Probar emisor IR (3 s)");
+dash::GenericCard<> diagnosticoReinicio(dashboard, "Motivo del ultimo arranque");
+dash::GenericCard<> diagnosticoBMP(dashboard, "BMP280");
+
 void setup() {
   Serial.begin(115200);
   delay(1500);
   Serial.println("[AURA] Entrando a setup()");
+  const esp_reset_reason_t motivo = esp_reset_reason();
+  char detalleArranque[48];
+  if (motivo == ESP_RST_BROWNOUT) {
+    snprintf(detalleArranque, sizeof(detalleArranque), "Caida de tension");
+  } else if (motivo == ESP_RST_POWERON) {
+    snprintf(detalleArranque, sizeof(detalleArranque), "Encendido");
+  } else {
+    snprintf(detalleArranque, sizeof(detalleArranque), "Codigo ESP32 %d", static_cast<int>(motivo));
+  }
+  Serial.printf("[AURA] Motivo de reinicio: %s\n", detalleArranque);
+  diagnosticoReinicio.setValue(detalleArranque);
 
   Wire.begin(BMP_SDA_PIN, BMP_SCL_PIN);
   SPI.begin(MATRIX_CLK_PIN, -1, MATRIX_DIN_PIN, MATRIX_CS_PIN);
@@ -129,9 +149,10 @@ void setup() {
   analogReadResolution(12);
 
   pinMode(BUZZER_PIN, OUTPUT);
-  pinMode(BOTON_PIN, INPUT_PULLDOWN);
+  pinMode(SENSOR_PROXIMIDAD_PIN, INPUT_PULLUP);
   pinMode(RELE_PIN, OUTPUT);
   digitalWrite(RELE_PIN, RELE_OFF);
+  diagnosticoRele.setValue("Apagar (arranque)");
 
   tone(BUZZER_PIN, 1000, 1);
   delay(1);
@@ -140,23 +161,24 @@ void setup() {
   matriz.displayText("Iniciando...", PA_CENTER, 80, 1000, PA_SCROLL_LEFT, PA_SCROLL_LEFT);
 
   // Direcciones I2C habituales del BMP280: 0x76 y 0x77.
-  bool bmpDisponible = bmp.begin(0x76);
+  bmpDisponible = bmp.begin(0x76);
 
   if (!bmpDisponible) {
     bmpDisponible = bmp.begin(0x77);
   }
 
   if (bmpDisponible) {
+    diagnosticoBMP.setValue("Detectado; esperando lectura");
     Serial.println("[BMP280] Sensor detectado");
+    bmp.setSampling(Adafruit_BMP280::MODE_NORMAL,
+                    Adafruit_BMP280::SAMPLING_X2,
+                    Adafruit_BMP280::SAMPLING_X16,
+                    Adafruit_BMP280::FILTER_X16,
+                    Adafruit_BMP280::STANDBY_MS_500);
   } else {
-    Serial.println("[BMP280] Sensor NO detectado");
-    Serial.println("[BMP280] Continuando diagnostico");
+    diagnosticoBMP.setValue("Sin detectar en 0x76 y 0x77");
+    Serial.println("[BMP280] Sensor no detectado en 0x76 ni 0x77");
   }
-  bmp.setSampling(Adafruit_BMP280::MODE_NORMAL,
-                  Adafruit_BMP280::SAMPLING_X2,
-                  Adafruit_BMP280::SAMPLING_X16,
-                  Adafruit_BMP280::FILTER_X16,
-                  Adafruit_BMP280::STANDBY_MS_500);
 
   Serial.println("[AURA] Antes de WiFi");
   iniciarWiFi();
@@ -199,7 +221,8 @@ void loop() {
   }
 
   atenderOTA();
-  controlarBotonFisico();
+  atenderComandosLampara();
+  controlarSensorProximidad();
   controlarBrilloAutomatico();
-  actualizarDisplay();
+  actualizarDisplay(bmpDisponible);
 }

@@ -7,8 +7,8 @@
 // WIFI FIJO Y OTA (SIN WIFIManager)
 // ==========================
 // Completar con los datos de tu red WiFi de 2.4 GHz.
-static const char* WIFI_SSID = "iPhone";
-static const char* WIFI_PASSWORD = "agus1235";
+static const char* WIFI_SSID = "Taller2024";
+static const char* WIFI_PASSWORD = "Ido_Taller2026";
 static const char* OTA_HOSTNAME = "aura-c3";
 static const char* OTA_PASSWORD = "CAMBIAR_OTA_2026";
 
@@ -30,17 +30,15 @@ static const char* OTA_PASSWORD = "CAMBIAR_OTA_2026";
 #define ENCODER_SW_PIN 21
 #define LDR_PIN 4
 #define IR_PIN 2
+constexpr int PASOS_BRILLO = 8;
 #define BUZZER_PIN 3
-#define BOTON_PIN 1
+#define SENSOR_PROXIMIDAD_PIN 1
 #define RELE_PIN 0
 
 // Si tu modulo rele es activo en LOW, cambia estos valores:
 #define RELE_ON HIGH
 #define RELE_OFF LOW
 
-// Boton con pull-down externo:
-// sin presionar = LOW, presionado = HIGH
-static const unsigned long TIEMPO_PULSACION_LARGA = 1200;
 
 // Hora Argentina
 static const char* NTP_SERVER = "pool.ntp.org";

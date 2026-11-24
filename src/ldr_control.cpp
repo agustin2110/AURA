@@ -3,37 +3,69 @@
 #include "config.h"
 #include "state.h"
 #include "ir_lampara.h"
+#include "ui_cards.h"
 
-// LDR conectado como divisor resistivo a 3.3V (NUNCA a 5V).
-// Calibrar segun la posicion del LDR y la resistencia fija.
-// En este montaje suponemos lectura ADC ALTA cuando hay MAS luz.
-static const bool ADC_ALTO_ES_MAS_LUZ = true;
-static const int ADC_OSCURO = 650;
-static const int ADC_CLARO = 3300;
-static const int PASOS_BRILLO = 8;
-static const unsigned long INTERVALO_LDR_MS = 2500;
-static const int HISTERESIS = 220;
-static int brilloEstimado = -1;
-static int ultimoADC = -1;
-static unsigned long ultimoChequeo = 0;
+// Divisor a 3.3 V. Una lectura ADC mayor representa mas luz.
+namespace {
+constexpr int ADC_OSCURO = 650;
+constexpr int ADC_CLARO = 3300;
+constexpr int HISTERESIS = 220;
+constexpr unsigned long INTERVALO_LDR_MS = 2500;
+constexpr uint32_t IR_SUBIR_BRILLO = 0x00F700FF;
+constexpr uint32_t IR_BAJAR_BRILLO = 0x00F7807F;
 
-void reiniciarBrilloAutomatico() { brilloEstimado = -1; }
+bool automatico = true;
+int brilloEstimado = PASOS_BRILLO / 2;
+int objetivo = brilloEstimado;
+int ultimoADC = -1;
+unsigned long ultimoChequeo = 0;
+}
+
+void reiniciarBrilloAutomatico() {
+  brilloEstimado = PASOS_BRILLO / 2;
+  ultimoADC = -1;
+  if (automatico) {
+    objetivo = brilloEstimado;
+    controlBrillo.setValue(brilloEstimado);
+  }
+}
+
+void ajustarBrilloManual(int nivel) {
+  automatico = false;
+  objetivo = constrain(nivel, 0, PASOS_BRILLO);
+  btnBrilloAuto.setValue(false);
+  controlBrillo.setValue(objetivo);
+  dashboard.sendUpdates();
+}
+
+void activarBrilloAutomatico(bool activo) {
+  automatico = activo;
+  objetivo = brilloEstimado;
+  ultimoADC = -1;
+  btnBrilloAuto.setValue(automatico);
+  controlBrillo.setValue(objetivo);
+  dashboard.sendUpdates();
+}
 
 void controlarBrilloAutomatico() {
   if (!lamparaEncendida) return;
-  if (millis() - ultimoChequeo < INTERVALO_LDR_MS) return;
-  ultimoChequeo = millis();
-  int adc = analogRead(LDR_PIN);
-  if (ultimoADC >= 0 && abs(adc - ultimoADC) < HISTERESIS) return;
-  ultimoADC = adc;
-  int lectura = ADC_ALTO_ES_MAS_LUZ ? adc : (4095 - adc);
-  lectura = constrain(lectura, ADC_OSCURO, ADC_CLARO);
-  int objetivo = map(lectura, ADC_OSCURO, ADC_CLARO, PASOS_BRILLO, 0);
-  objetivo = constrain(objetivo, 0, PASOS_BRILLO);
-  // No sabemos el nivel real de brillo del controlador IR al encender.
-  // Se toma un nivel estimado y se ajusta gradualmente.
-  if (brilloEstimado < 0) brilloEstimado = PASOS_BRILLO / 2;
-  if (objetivo > brilloEstimado) { enviarIR(0x00F700FF); brilloEstimado++; }
-  else if (objetivo < brilloEstimado) { enviarIR(0x00F7807F); brilloEstimado--; }
-  Serial.printf("LDR=%d | brillo estimado=%d/%d\n", adc, brilloEstimado, PASOS_BRILLO);
+
+  const unsigned long ahora = millis();
+  if (automatico && (ultimoADC < 0 || ahora - ultimoChequeo >= INTERVALO_LDR_MS)) {
+    ultimoChequeo = ahora;
+    const int adc = analogRead(LDR_PIN);
+    if (ultimoADC < 0 || abs(adc - ultimoADC) >= HISTERESIS) {
+      ultimoADC = adc;
+      const int lectura = constrain(adc, ADC_OSCURO, ADC_CLARO);
+      objetivo = map(lectura, ADC_OSCURO, ADC_CLARO, PASOS_BRILLO, 0);
+    }
+  }
+
+  if (brilloEstimado == objetivo) return;
+
+  const bool subir = objetivo > brilloEstimado;
+  enviarIR(subir ? IR_SUBIR_BRILLO : IR_BAJAR_BRILLO);
+  brilloEstimado += subir ? 1 : -1;
+  if (automatico) controlBrillo.setValue(brilloEstimado);
+  dashboard.sendUpdates();
 }

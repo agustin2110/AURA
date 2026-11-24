@@ -1,17 +1,19 @@
 #include "display_control.h"
+#include <math.h>
 #include <time.h>
 #include "state.h"
 #include "hardware.h"
 #include "ui_cards.h"
 #include "alarmas.h"
-#include "ota_control.h"
 
 namespace {
 char mensajeIP[sizeof("IP 255.255.255.255")];
 unsigned int pasadasIP = 0;
+bool desplazamientoActivo = false;
 }
 
 void mostrarIPEnDisplay(const char* ip) {
+  desplazamientoActivo = false;
   snprintf(mensajeIP, sizeof(mensajeIP), "IP %s", ip);
   matriz.displayClear();
   matriz.displayText(mensajeIP, PA_CENTER, 110, 0, PA_SCROLL_LEFT, PA_SCROLL_LEFT);
@@ -53,7 +55,7 @@ void cargarValoresInicialesDisplay() {
   btnMostrarExtrasAhora.setValue(false);
 }
 
-void actualizarDisplay() {
+void actualizarDisplay(bool bmpDisponible) {
   struct tm timeinfo;
 
   time_t epoch = time(nullptr);
@@ -72,15 +74,18 @@ void actualizarDisplay() {
     return;
   }
 
-  float temperatura = bmp.readTemperature();
-  float presion = bmp.readPressure() / 100.0f; // Pa -> hPa
-
   if (recordatorioActivo) {
+    desplazamientoActivo = false;
     matriz.displayClear();
     matriz.setTextAlignment(PA_CENTER);
     matriz.print(fraseRecordatorio);
-    atenderOTA();
     delay(25);
+    return;
+  }
+
+  if (desplazamientoActivo) {
+    desplazamientoActivo = !matriz.displayAnimate();
+    delay(2);
     return;
   }
 
@@ -126,21 +131,26 @@ void actualizarDisplay() {
         usarScroll = true;
       }
 
-      if (mostrarTemperaturaActiva) {
-        sprintf(
-          mensaje + strlen(mensaje),
-          "  Temp %.1f C",
-          temperatura
-        );
-        usarScroll = true;
-      }
-
-      if (mostrarPresionActiva) {
-        sprintf(
-          mensaje + strlen(mensaje),
-          "  Presion %.0f hPa",
-          presion
-        );
+      if (mostrarTemperaturaActiva || mostrarPresionActiva) {
+        const float temperatura = bmpDisponible ? bmp.readTemperature() : NAN;
+        const float presion = bmpDisponible ? bmp.readPressure() / 100.0f : NAN;
+        if (!isfinite(temperatura) || !isfinite(presion) || presion <= 0.0f) {
+          strcat(mensaje, "  BMP280 no disponible");
+          if (bmpDisponible) {
+            Serial.printf("[BMP280] Lectura invalida: %.1f C, %.0f hPa\n", temperatura, presion);
+            if (diagnosticoBMP.setValue("Lectura invalida")) dashboard.sendUpdates();
+          }
+        } else {
+          char detalleBMP[48];
+          snprintf(detalleBMP, sizeof(detalleBMP), "%.1f C / %.0f hPa", temperatura, presion);
+          if (diagnosticoBMP.setValue(detalleBMP)) dashboard.sendUpdates();
+          if (mostrarTemperaturaActiva) {
+            sprintf(mensaje + strlen(mensaje), "  Temp %.1f C", temperatura);
+          }
+          if (mostrarPresionActiva) {
+            sprintf(mensaje + strlen(mensaje), "  Presion %.0f hPa", presion);
+          }
+        }
         usarScroll = true;
       }
     }
@@ -158,15 +168,10 @@ void actualizarDisplay() {
       PA_SCROLL_LEFT
     );
 
-    while (!matriz.displayAnimate()) {
-      controlarMelodiaEnCurso();
-      atenderOTA();
-      delay(2);
-    }
+    desplazamientoActivo = true;
   } else {
     matriz.setTextAlignment(PA_CENTER);
     matriz.print(mensaje);
-    atenderOTA();
     delay(25);
   }
 }
