@@ -7,8 +7,8 @@
 // WIFI FIJO Y OTA (SIN WIFIManager)
 // ==========================
 // Completar con los datos de tu red WiFi de 2.4 GHz.
-static const char* WIFI_SSID = "Taller2024";
-static const char* WIFI_PASSWORD = "Ido_Taller2026";
+static const char* WIFI_SSID = "RED FAMILIA SEGURA";
+static const char* WIFI_PASSWORD = "25deMayo1461";
 static const char* OTA_HOSTNAME = "aura-c3";
 static const char* OTA_PASSWORD = "CAMBIAR_OTA_2026";
 
@@ -30,7 +30,7 @@ static const char* OTA_PASSWORD = "CAMBIAR_OTA_2026";
 #define ENCODER_SW_PIN 21
 #define LDR_PIN 4
 #define IR_PIN 2
-constexpr int PASOS_BRILLO = 8;
+constexpr int PASOS_BRILLO = 10;
 #define BUZZER_PIN 3
 #define SENSOR_PROXIMIDAD_PIN 1
 #define RELE_PIN 0

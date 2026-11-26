@@ -5,11 +5,12 @@
 #include "ir_lampara.h"
 #include "ui_cards.h"
 
-// Divisor a 3.3 V. Una lectura ADC mayor representa mas luz.
+// Divisor a 3.3 V. Una lectura ADC mayor representa menos luz.
 namespace {
-constexpr int ADC_OSCURO = 650;
-constexpr int ADC_CLARO = 3300;
-constexpr int HISTERESIS = 220;
+constexpr int ADC_CLARO = 650;
+constexpr int ADC_OSCURO = 3300;
+constexpr int RANGO_ADC = ADC_OSCURO - ADC_CLARO;
+constexpr int HISTERESIS = 80;
 constexpr unsigned long INTERVALO_LDR_MS = 2500;
 constexpr uint32_t IR_SUBIR_BRILLO = 0x00F700FF;
 constexpr uint32_t IR_BAJAR_BRILLO = 0x00F7807F;
@@ -19,11 +20,13 @@ int brilloEstimado = PASOS_BRILLO / 2;
 int objetivo = brilloEstimado;
 int ultimoADC = -1;
 unsigned long ultimoChequeo = 0;
+bool muestrearAlEncender = true;
 }
 
 void reiniciarBrilloAutomatico() {
   brilloEstimado = PASOS_BRILLO / 2;
   ultimoADC = -1;
+  muestrearAlEncender = true;
   if (automatico) {
     objetivo = brilloEstimado;
     controlBrillo.setValue(brilloEstimado);
@@ -51,17 +54,23 @@ void controlarBrilloAutomatico() {
   if (!lamparaEncendida) return;
 
   const unsigned long ahora = millis();
-  if (automatico && (ultimoADC < 0 || ahora - ultimoChequeo >= INTERVALO_LDR_MS)) {
+  bool lecturaActualizada = false;
+  if (muestrearAlEncender || ahora - ultimoChequeo >= INTERVALO_LDR_MS) {
+    muestrearAlEncender = false;
     ultimoChequeo = ahora;
     const int adc = analogRead(LDR_PIN);
-    if (ultimoADC < 0 || abs(adc - ultimoADC) >= HISTERESIS) {
+    lecturaActualizada = diagnosticoLDR.setValue(adc);
+    if (automatico && (ultimoADC < 0 || abs(adc - ultimoADC) >= HISTERESIS)) {
       ultimoADC = adc;
-      const int lectura = constrain(adc, ADC_OSCURO, ADC_CLARO);
-      objetivo = map(lectura, ADC_OSCURO, ADC_CLARO, PASOS_BRILLO, 0);
+      const int lectura = constrain(adc, ADC_CLARO, ADC_OSCURO);
+      objetivo = ((lectura - ADC_CLARO) * PASOS_BRILLO + RANGO_ADC / 2) / RANGO_ADC;
     }
   }
 
-  if (brilloEstimado == objetivo) return;
+  if (brilloEstimado == objetivo) {
+    if (lecturaActualizada) dashboard.sendUpdates();
+    return;
+  }
 
   const bool subir = objetivo > brilloEstimado;
   enviarIR(subir ? IR_SUBIR_BRILLO : IR_BAJAR_BRILLO);

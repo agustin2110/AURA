@@ -117,6 +117,7 @@ dash::GenericCard<> diagnosticoIR(dashboard, "Ultimo comando NEC enviado");
 dash::ToggleButtonCard btnProbarIR(dashboard, "Probar emisor IR (3 s)");
 dash::GenericCard<> diagnosticoReinicio(dashboard, "Motivo del ultimo arranque");
 dash::GenericCard<> diagnosticoBMP(dashboard, "BMP280");
+dash::GenericCard<int> diagnosticoLDR(dashboard, "Lectura del LDR", "ADC");
 
 void setup() {
   Serial.begin(115200);

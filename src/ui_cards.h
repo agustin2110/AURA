@@ -6,6 +6,7 @@ extern dash::GenericCard<> diagnosticoRele;
 extern dash::GenericCard<> diagnosticoIR;
 extern dash::ToggleButtonCard btnProbarIR;
 extern dash::GenericCard<> diagnosticoBMP;
+extern dash::GenericCard<int> diagnosticoLDR;
 
 // Lampara RGB
 extern dash::SeparatorCard<dash::string> seccionLamparaRGB;
