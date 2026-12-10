@@ -1,5 +1,6 @@
 #include <Arduino.h>
 #include <Wire.h>
+#include <WiFi.h>
 #include <SPI.h>
 #include <Adafruit_BMP280.h>
 #include <MD_Parola.h>
@@ -20,12 +21,14 @@ void mostrarMenu() {
   Serial.println("b: BMP280     k: KY-032      i: Emisor IR");
   Serial.println("r: Rele       l: LDR         m: Matriz MAX7219");
   Serial.println("z: Buzzer     e: Encoder     x: Detener     ?: Menu");
+  Serial.println("w: Probar WiFi");
 }
 
 void detenerPrueba() {
   if (prueba == 'r') digitalWrite(RELE_PIN, RELE_OFF);
   if (prueba == 'm') pantalla.displayClear();
   if (prueba == 'z') noTone(BUZZER_PIN);
+  if (prueba == 'w') WiFi.mode(WIFI_OFF);
   prueba = '\0';
 }
 
@@ -67,7 +70,12 @@ void iniciarPrueba(char comando) {
       break;
     case 'l':
       analogReadResolution(12);
-      Serial.println("LDR GPIO4. Ilumina y tapa el sensor para comparar el ADC.");
+      Serial.printf("LDR GPIO%d. Ilumina y tapa el sensor para comparar el ADC.\n", LDR_PIN);
+      break;
+    case 'w':
+      WiFi.mode(WIFI_STA);
+      WiFi.begin(WIFI_SSID, WIFI_PASSWORD);
+      Serial.printf("Probando WiFi: %s\n", WIFI_SSID);
       break;
     case 'm':
       SPI.begin(MATRIX_CLK_PIN, -1, MATRIX_DIN_PIN, MATRIX_CS_PIN);
@@ -97,6 +105,17 @@ void iniciarPrueba(char comando) {
 
 void actualizarPrueba() {
   const unsigned long ahora = millis();
+  if (prueba == 'w') {
+    if (WiFi.status() == WL_CONNECTED && WiFi.localIP() != IPAddress()) {
+      Serial.print("WiFi conectado. IP: ");
+      Serial.println(WiFi.localIP());
+      detenerPrueba();
+    } else if (ahora - inicio >= 15000) {
+      Serial.println("WiFi: no se obtuvo una IP en 15 s.");
+      detenerPrueba();
+    }
+    return;
+  }
   if (prueba == 'm') {
     if (pantalla.displayAnimate()) pantalla.displayReset();
     return;
@@ -149,7 +168,7 @@ void actualizarPrueba() {
       Serial.println("Enviado NEC 0x00F720DF por GPIO2.");
       break;
     case 'l':
-      Serial.printf("ADC GPIO4: %d / 4095\n", analogRead(LDR_PIN));
+      Serial.printf("ADC GPIO%d: %d / 4095\n", LDR_PIN, analogRead(LDR_PIN));
       break;
   }
 }

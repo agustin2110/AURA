@@ -18,8 +18,6 @@ static const char* OTA_PASSWORD = "CAMBIAR_OTA_2026";
 #define HARDWARE_TYPE MD_MAX72XX::FC16_HW
 #define MAX_DEVICES 4
 
-// IMPORTANTE: intercambiamos GPIO4/GPIO5 respecto del pizarron.
-// GPIO4 es ADC1 para LDR; GPIO5 se usa como reloj digital de la matriz.
 #define MATRIX_DIN_PIN 6
 #define MATRIX_CLK_PIN 5
 #define MATRIX_CS_PIN 7
@@ -28,6 +26,7 @@ static const char* OTA_PASSWORD = "CAMBIAR_OTA_2026";
 #define ENCODER_DT_PIN 10
 #define ENCODER_CLK_PIN 20
 #define ENCODER_SW_PIN 21
+// GPIO4 usa ADC1 en el ESP32-C3.
 #define LDR_PIN 4
 #define IR_PIN 2
 constexpr int PASOS_BRILLO = 10;
